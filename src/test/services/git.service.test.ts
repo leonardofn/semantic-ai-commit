@@ -33,12 +33,13 @@ suite('GitService', function () {
 
   suite('getStagedDiff', function () {
     let repo: string;
+    let errorMessage: sinon.SinonStub;
 
     setup(function () {
       repo = mkdtempSync(join(tmpdir(), 'semantic-ai-commit-test-'));
       execFileSync('git', ['init', '--quiet', repo]);
       sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined);
-      sinon.stub(vscode.window, 'showErrorMessage').resolves(undefined);
+      errorMessage = sinon.stub(vscode.window, 'showErrorMessage').resolves(undefined);
     });
 
     teardown(function () {
@@ -70,6 +71,51 @@ suite('GitService', function () {
       const diff = await GitService.getStagedDiff(repo);
       assert.ok(diff?.includes('[REDACTED]'));
       assert.ok(!diff?.includes('private-data'));
+    });
+
+    test('seleciona arquivos completos sem truncar o diff', async function () {
+      stage('large.txt', 'x'.repeat(26000));
+      stage('small.txt', 'small change\n');
+      const choose = sinon.stub().callsFake(async (items: vscode.QuickPickItem[]) => {
+        return items.filter(item => item.label === 'small.txt');
+      });
+
+      sinon.stub(vscode.window, 'showQuickPick').callsFake(choose);
+      const diff = await GitService.getStagedDiff(repo);
+      assert.ok(diff?.includes('small change'));
+      assert.ok(!diff?.includes('large.txt'));
+      assert.ok(!diff?.includes('truncado'));
+    });
+
+    test('aceita exatamente 25.000 caracteres sem solicitar seleção', async function () {
+      stage('boundary.txt', 'x\n');
+      const base = execFileSync(
+        'git',
+        [
+          '-C',
+          repo,
+          'diff',
+          '--staged',
+          '--no-renames',
+          '--no-ext-diff',
+          '--',
+          ':(literal)boundary.txt'
+        ],
+        { encoding: 'utf8' }
+      ).length;
+      stage('boundary.txt', `${'x'.repeat(25001 - base)}\n`);
+      const picker = sinon.stub(vscode.window, 'showQuickPick');
+      const diff = await GitService.getStagedDiff(repo);
+      assert.strictEqual(diff?.length, 25000);
+      assert.ok(picker.notCalled);
+    });
+
+    test('não envia um arquivo selecionado que exceda o limite', async function () {
+      stage('large.txt', 'x'.repeat(26000));
+      const choose = sinon.stub().callsFake(async (items: vscode.QuickPickItem[]) => items);
+      sinon.stub(vscode.window, 'showQuickPick').callsFake(choose);
+      assert.strictEqual(await GitService.getStagedDiff(repo), undefined);
+      assert.ok(errorMessage.calledOnce);
     });
   });
 

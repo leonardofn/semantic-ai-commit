@@ -67,17 +67,33 @@ export class GitService {
         }
         return sensitive.length || binaryCount ? undefined : null;
       }
-      if (files.some(file => file.redacted)) {
+      let selected = files;
+      if (files.map(file => file.diff).join('\n').length > MAX_DIFF_CHARS) {
+        const picked = await vscode.window.showQuickPick(
+          files.map(file => ({
+            label: file.label,
+            description: `${file.diff.length} caracteres`,
+            picked: false,
+            file
+          })),
+          { canPickMany: true, placeHolder: Messages.git.diffTooLarge }
+        );
+        if (!picked?.length) return undefined;
+        selected = picked.map(item => item.file);
+      }
+      const result = selected.map(file => file.diff).join('\n');
+      if (result.length > MAX_DIFF_CHARS) {
+        vscode.window.showErrorMessage(
+          `Os arquivos selecionados excedem ${MAX_DIFF_CHARS} caracteres. Selecione menos arquivos.`
+        );
+        return undefined;
+      }
+      if (selected.some(file => file.redacted)) {
         vscode.window.showWarningMessage(
           'Possíveis credenciais foram ocultadas no diff. A detecção automática não é infalível.'
         );
       }
-      const diff = files.map(file => file.diff).join('\n');
-      if (diff.length > MAX_DIFF_CHARS) {
-        vscode.window.showWarningMessage(Messages.git.diffTooLarge);
-        return diff.slice(0, MAX_DIFF_CHARS) + '\n\n... [diff truncado por tamanho]';
-      }
-      return diff;
+      return result;
     } catch (error) {
       vscode.window.showErrorMessage(Messages.git.diffError);
       process.stderr.write(`${Messages.git.diffErrorLog}: ${error}\n`);
