@@ -1,6 +1,10 @@
 import assert from 'assert';
 import * as sinon from 'sinon';
 import * as vscode from 'vscode';
+import { execFileSync } from 'child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { GitService } from '../../services/git.service';
 
 suite('GitService', function () {
@@ -24,6 +28,48 @@ suite('GitService', function () {
         .returns(mockExtension as unknown as vscode.Extension<any>);
 
       assert.deepStrictEqual(GitService.getAPI(), mockAPI);
+    });
+  });
+
+  suite('getStagedDiff', function () {
+    let repo: string;
+
+    setup(function () {
+      repo = mkdtempSync(join(tmpdir(), 'semantic-ai-commit-test-'));
+      execFileSync('git', ['init', '--quiet', repo]);
+      sinon.stub(vscode.window, 'showWarningMessage').resolves(undefined);
+      sinon.stub(vscode.window, 'showErrorMessage').resolves(undefined);
+    });
+
+    teardown(function () {
+      rmSync(repo, { recursive: true, force: true });
+    });
+
+    function stage(name: string, content: string): void {
+      writeFileSync(join(repo, name), content);
+      execFileSync('git', ['-C', repo, 'add', '--', name]);
+    }
+
+    test('exclui arquivos sensíveis e oculta credenciais em outros arquivos', async function () {
+      stage('.env', 'API_KEY=not-for-provider\n');
+      stage(
+        'app.ts',
+        'const apiKey = "super-secret-value";\nconst token = "another-secret";\nconst normal = 42;\n'
+      );
+      const diff = await GitService.getStagedDiff(repo);
+      assert.ok(diff?.includes('const normal = 42;'));
+      assert.ok(diff?.includes('[REDACTED]'));
+      assert.ok(!diff?.includes('super-secret-value'));
+      assert.ok(!diff?.includes('another-secret'));
+      assert.ok(!diff?.includes('not-for-provider'));
+      assert.ok(!diff?.includes('.env'));
+    });
+
+    test('oculta blocos de chave privada em arquivos não classificados como sensíveis', async function () {
+      stage('app.txt', '-----BEGIN PRIVATE KEY-----\nprivate-data\n-----END PRIVATE KEY-----\n');
+      const diff = await GitService.getStagedDiff(repo);
+      assert.ok(diff?.includes('[REDACTED]'));
+      assert.ok(!diff?.includes('private-data'));
     });
   });
 

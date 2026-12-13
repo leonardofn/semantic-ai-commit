@@ -2,6 +2,7 @@ import { simpleGit, SimpleGit } from 'simple-git';
 import * as vscode from 'vscode';
 import { Messages } from '../constants/messages';
 import { API, GitExtension, Repository } from '../types/git';
+import { isSensitiveFile, redactSecrets } from './diff-sanitizer';
 
 const MAX_DIFF_CHARS = 25000;
 
@@ -11,34 +12,76 @@ export class GitService {
     return extension?.exports?.getAPI(1);
   }
 
-  static async getStagedDiff(repoPath: string): Promise<string | null> {
+  static async getStagedDiff(repoPath: string): Promise<string | null | undefined> {
     try {
       const git: SimpleGit = simpleGit(repoPath);
-      let diff = await git.diff([
-        '--staged',
-        '--',
+      const filters = [
         ':(exclude)*.lock',
         ':(exclude)*-lock.*',
         ':(exclude)*.min.*',
         ':(exclude)dist/*'
+      ];
+      const names = await git.diff([
+        '--staged',
+        '--no-renames',
+        '--name-only',
+        '-z',
+        '--',
+        ...filters
       ]);
-
-      if (!diff || diff.trim() === '') return null;
-
-      // Remove arquivos binários do diff para que a IA não os analise
-      diff = diff.replace(/^Binary files .*(\r?\n|$)/gm, '').trim();
-
-      // Trunca o diff se ele exceder o tamanho máximo permitido para evitar problemas de desempenho e consumo alto de tokens.
+      const paths = names.split('\0').filter(Boolean);
+      const sensitive = paths.filter(isSensitiveFile);
+      const files: { label: string; diff: string; redacted: boolean }[] = [];
+      let binaryCount = 0;
+      for (const path of paths.filter(path => !isSensitiveFile(path))) {
+        const diff = await git.diff([
+          '--staged',
+          '--no-renames',
+          '--no-ext-diff',
+          '--',
+          `:(literal)${path}`
+        ]);
+        if (/^Binary files .* differ$/m.test(diff)) {
+          binaryCount++;
+          continue;
+        }
+        if (!diff.trim()) continue;
+        const sanitized = redactSecrets(diff);
+        files.push({ label: path, diff: sanitized.text, redacted: sanitized.redacted });
+      }
+      if (sensitive.length) {
+        vscode.window.showWarningMessage(
+          `${sensitive.length} arquivo(s) sensível(is) foram excluídos do envio à IA.`
+        );
+      }
+      if (binaryCount) {
+        vscode.window.showWarningMessage(
+          `${binaryCount} arquivo(s) binário(s) foram excluídos do envio à IA.`
+        );
+      }
+      if (!files.length) {
+        if (sensitive.length || binaryCount) {
+          vscode.window.showWarningMessage(
+            'Não há diffs elegíveis após excluir arquivos sensíveis ou binários.'
+          );
+        }
+        return sensitive.length || binaryCount ? undefined : null;
+      }
+      if (files.some(file => file.redacted)) {
+        vscode.window.showWarningMessage(
+          'Possíveis credenciais foram ocultadas no diff. A detecção automática não é infalível.'
+        );
+      }
+      const diff = files.map(file => file.diff).join('\n');
       if (diff.length > MAX_DIFF_CHARS) {
         vscode.window.showWarningMessage(Messages.git.diffTooLarge);
         return diff.slice(0, MAX_DIFF_CHARS) + '\n\n... [diff truncado por tamanho]';
       }
-
       return diff;
     } catch (error) {
       vscode.window.showErrorMessage(Messages.git.diffError);
       process.stderr.write(`${Messages.git.diffErrorLog}: ${error}\n`);
-      return null;
+      return undefined;
     }
   }
 
