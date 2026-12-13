@@ -1,4 +1,4 @@
-import simpleGit, { SimpleGit } from 'simple-git';
+import { simpleGit, SimpleGit } from 'simple-git';
 import * as vscode from 'vscode';
 import { Messages } from '../constants/messages';
 import { API, GitExtension, Repository } from '../types/git';
