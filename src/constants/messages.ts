@@ -18,7 +18,7 @@ export const Messages = {
   },
   apiKey: {
     notConfigured:
-      'A chave de API de IA não está configurada. Por favor, configure-a nas configurações da extensão.',
+      'A chave de API de IA não está configurada. Configure-a no armazenamento seguro.',
     configureAction: 'Configurar Chave de API'
   },
   language: {

@@ -32,6 +32,10 @@
       {
         "command": "semantic-ai-commit.changeAIModel",
         "title": "Semantic AI Commit: Alterar Modelo de IA"
+      },
+      {
+        "command": "semantic-ai-commit.configureApiKey",
+        "title": "Semantic AI Commit: Configurar Chave de API"
       }
     ],
     "menus": {
@@ -49,8 +53,7 @@
         "semantic-ai-commit.apiKey": {
           "type": "string",
           "title": "Chave de API de IA",
-          "description": "Sua chave de API de IA para gerar as mensagens de commit.",
-          "markdownDescription": "Sua [chave de API de IA](https://aistudio.google.com/app/apikey) para gerar as mensagens de commit."
+          "deprecationMessage": "Use o comando Semantic AI Commit: Configurar Chave de API. Chaves existentes serão migradas para armazenamento seguro."
         },
         "semantic-ai-commit.language": {
           "type": "string",

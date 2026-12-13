@@ -15,14 +15,14 @@ suite('Extension - Smoke Tests', function () {
   });
 
   suite('Activation', function () {
-    test('registra os 3 comandos ao ativar', function () {
+    test('registra os 4 comandos ao ativar', function () {
       const context = { subscriptions: [] } as any;
       myExtension.activate(context);
 
       assert.strictEqual(
         context.subscriptions.length,
-        3,
-        'Deve haver exatamente 3 comandos registrados'
+        4,
+        'Deve haver exatamente 4 comandos registrados'
       );
       context.subscriptions.forEach((sub: any) => {
         assert.ok(sub.dispose, 'Cada subscrição deve ter o método dispose');

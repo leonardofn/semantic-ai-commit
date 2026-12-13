@@ -5,9 +5,7 @@ import { AIService } from '../services/ai.service';
 import { ConfigService } from '../services/config.service';
 import { GitService } from '../services/git.service';
 
-export function registerGenerateCommitCommand(): vscode.Disposable {
-  const configService = new ConfigService();
-
+export function registerGenerateCommitCommand(secrets: vscode.SecretStorage): vscode.Disposable {
   return vscode.commands.registerCommand(
     `${EXTENSION_NAME}.generateCommitMessage`,
     async (sourceControl?: any) => {
@@ -37,17 +35,27 @@ export function registerGenerateCommitCommand(): vscode.Disposable {
         return;
       }
 
-      const apiKey = configService.getApiKey();
+      const configService = new ConfigService(secrets, repo.rootUri);
+      let apiKey: string | undefined;
+      try {
+        apiKey = await configService.getApiKey();
+      } catch (error) {
+        vscode.window.showErrorMessage(
+          `Não foi possível acessar a chave de API: ${error instanceof Error ? error.message : String(error)}`
+        );
+        return;
+      }
       if (!apiKey) {
         const action = Messages.apiKey.configureAction;
         const result = await vscode.window.showErrorMessage(Messages.apiKey.notConfigured, action);
         if (result === action) {
-          await configService.openSettings();
+          await vscode.commands.executeCommand(`${EXTENSION_NAME}.configureApiKey`);
         }
         return;
       }
 
       const diff = await GitService.getStagedDiff(repo.rootUri.fsPath);
+      if (diff === undefined) return;
       if (!diff) {
         vscode.window.showInformationMessage(Messages.commit.noStagedChanges);
         return;

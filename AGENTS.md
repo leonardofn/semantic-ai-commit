@@ -51,5 +51,5 @@ O fluxo principal (`semantic-ai-commit.generateCommitMessage`) segue este caminh
 ## ⚠️ Pontos de Atenção
 
 - **Filtros de Diff**: Arquivos como `package-lock.json`, `*.svg` e `*.min.js` são explicitamente ignorados no `GitService.getStagedDiff` para evitar ruído.
-- **Escopo de Configuração**: As configurações são salvas no nível Global do VS Code.
-- **Temperatura da IA**: A temperatura é fixada em $0.1$ para garantir respostas determinísticas e precisas.
+- **Chaves de API**: São armazenadas no SecretStorage, com precedência por pasta, área de trabalho e escopo global.
+- **Temperatura da IA**: A temperatura é fixada em $0.2$ para reduzir a variabilidade das respostas.
