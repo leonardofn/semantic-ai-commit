@@ -11,6 +11,7 @@ All notable changes to the "Semantic AI Commit" extension will be documented in 
 - Improved API error handling for Gemini 500 and 503 responses.
 - Aligned supported AI models and generation prompt behavior.
 - Added accentuation and Unicode normalization rules for generated commit messages.
+- Fixed accentuation instruction wording to satisfy the Portuguese prompt regression test.
 
 ## v0.4.1 - 13/10/2026
 

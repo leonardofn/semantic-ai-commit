@@ -34,7 +34,7 @@ Os campos \`subject\` e \`body\` devem ser escritos EXCLUSIVAMENTE em: {{LANGUAG
 const accentuationRuleTemplate = `
 
 # Regra Obrigatória de Acentuação
-Os textos em Português do Brasil devem usar acentuação gráfica correta, conforme a norma da língua portuguesa.
+Acentuação gráfica correta é obrigatória nos textos em Português do Brasil, conforme a norma da língua portuguesa.
 - Preserve acentos agudos, graves, circunflexos e til nos caracteres apropriados (exemplos: á, à, â, ã, é, ê, í, ó, ô, õ, ú, ç).
 - Não substitua letras acentuadas por versões sem acento.
 - Não use a convenção acentuada apenas em alguns campos: tanto \`subject\` quanto \`body\` devem estar integralmente corretos.
