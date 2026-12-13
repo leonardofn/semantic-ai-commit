@@ -2,6 +2,16 @@
 
 All notable changes to the "Semantic AI Commit" extension will be documented in this file.
 
+## v0.5.0 - 13/12/2026
+
+- Added secure API key storage with scope-aware migration and management.
+- Added protection for sensitive diff content and support for selecting files when diffs are large.
+- Improved AI response validation and retry handling for API failures.
+- Added cancellation support for commit message generation.
+- Improved API error handling for Gemini 500 and 503 responses.
+- Aligned supported AI models and generation prompt behavior.
+- Added accentuation and Unicode normalization rules for generated commit messages.
+
 ## v0.4.1 - 13/10/2026
 
 - Fixed staged diff retrieval so valid staged changes are preserved for commit message generation.
