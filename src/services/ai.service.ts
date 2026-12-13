@@ -202,8 +202,13 @@ export class AIService {
             // Rate Limit / Quota esgotada
             throw new Error(Messages.ai.rateLimitExceeded);
           case 500:
+            throw new Error(Messages.ai.serverError);
           case 503:
-            throw new Error(Messages.ai.serviceUnavailable);
+            throw new Error(
+              /high demand|overloaded|high traffic/i.test(detail)
+                ? Messages.ai.modelOverloaded(this.model)
+                : Messages.ai.serviceUnavailable(this.model)
+            );
           default:
             throw new Error(Messages.ai.apiError(status ?? 0, detail));
         }

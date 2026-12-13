@@ -238,6 +238,42 @@ suite('AIService', function () {
     assert.strictEqual(createStub.callCount, 1);
   });
 
+  test('informa alta demanda do modelo após esgotar as tentativas para HTTP 503', async function () {
+    this.timeout(5000);
+    const { ApiError } = await import('@google/genai');
+    const { service, createStub } = await makeService({});
+    createStub.rejects(
+      new ApiError({
+        status: 503,
+        message: 'gemini-3-flash-preview is currently experiencing high demand'
+      })
+    );
+
+    await assert.rejects(
+      () => service.generateCommitMessage('diff'),
+      error =>
+        error instanceof Error &&
+        error.message === Messages.ai.modelOverloaded(AIModel.GEMINI_3_FLASH_PREVIEW)
+    );
+    assert.strictEqual(createStub.callCount, 3);
+  });
+
+  test('distingue erro interno de indisponibilidade sem incluir detalhes na mensagem', async function () {
+    this.timeout(8000);
+    const { ApiError } = await import('@google/genai');
+    const { service, createStub } = await makeService({});
+    for (const [status, message] of [
+      [500, Messages.ai.serverError],
+      [503, Messages.ai.serviceUnavailable(AIModel.GEMINI_3_FLASH_PREVIEW)]
+    ] as const) {
+      createStub.rejects(new ApiError({ status, message: 'detalhe sensível' }));
+      await assert.rejects(
+        () => service.generateCommitMessage('diff'),
+        error => error instanceof Error && error.message === message
+      );
+    }
+  });
+
   test('cancela a espera entre tentativas', async function () {
     const { ApiError } = await import('@google/genai');
     const { service, createStub } = await makeService({});

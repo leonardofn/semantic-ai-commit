@@ -32,6 +32,8 @@ O modelo padrão é `gemini-3.8-flash`; o modelo e o idioma podem ser alterados 
 
 Antes do envio ao Google, arquivos com nomes conhecidos de credenciais (como `.env`, `.npmrc` e arquivos de chave privada) são excluídos e padrões comuns de segredos no diff são ocultados. Essa detecção é heurística e **não garante** que todos os dados sensíveis serão encontrados: revise as alterações preparadas antes de usar a extensão. Diffs acima de 25.000 caracteres exigem a seleção de arquivos completos dentro desse limite, sem truncamento. O cancelamento interrompe a espera local e a requisição, mas não garante o cancelamento do processamento ou da cobrança pelo provedor.
 
+Se o Google informar alta demanda para o modelo selecionado (HTTP 503), aguarde alguns minutos ou selecione outro modelo disponível na sua conta.
+
 ## Como Usar
 
 1. Faça alterações e prepare (stage) os arquivos no Git.

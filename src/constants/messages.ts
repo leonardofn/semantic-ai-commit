@@ -56,8 +56,12 @@ export const Messages = {
     modelNotFound: 'Modelo não encontrado ou ID de interação anterior inválido.',
     rateLimitExceeded:
       'Limite de requisições excedido (Rate limit/Quota). Tente novamente mais tarde.',
-    serviceUnavailable:
-      'Serviço do Google temporariamente indisponível. Tente novamente mais tarde.',
+    modelOverloaded: (model: string) =>
+      `O modelo ${model} está com alta demanda (HTTP 503). Aguarde alguns minutos ou selecione outro modelo de IA.`,
+    serviceUnavailable: (model: string) =>
+      `Serviço do Google indisponível para o modelo ${model} (HTTP 503). Tente novamente mais tarde ou selecione outro modelo.`,
+    serverError:
+      'O servidor do Google encontrou um erro interno (HTTP 500). Tente novamente mais tarde.',
     apiError: (status: number, message: string) => `Erro na API Gemini (${status}): ${message}`,
     unexpectedError: (message: string) => `Erro inesperado: ${message}`
   }
