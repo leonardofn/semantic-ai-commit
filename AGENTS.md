@@ -22,7 +22,7 @@ O código está organizado em `src/` seguindo o padrão de separação de respon
     - `git.service.ts`: Interação com o Git e extração de diffs.
     - `ai.service.ts`: Integração com modelos de IA.
     - `config.service.ts`: Gestão de configurações da extensão.
-- `prompts/`: Templates de prompt (`commit-prompt.md`) e lógica de construção do prompt.
+- `prompts/`: Template de prompt (`commit-prompt.ts`) e lógica de construção do prompt.
 - `interfaces/`, `types/` e `enums/`: Definições de contratos e tipos fortes.
 - `constants/`: Mensagens de interface e strings reutilizáveis.
 
@@ -33,7 +33,7 @@ Para mais detalhes sobre a instalação e uso, consulte o [README.md](./README.m
 O fluxo principal (`semantic-ai-commit.generateCommitMessage`) segue este caminho:
 1. `GitService` $\rightarrow$ Identifica o repositório e obtém o `git diff --staged`.
 2. `ConfigService` $\rightarrow$ Valida a `apiKey` de IA.
-3. `AIService` $\rightarrow$ Envia o diff + System Instruction (de `commit-prompt.md`) para a API.
+3. `AIService` $\rightarrow$ Envia o diff + System Instruction (de `commit-prompt.ts`) para a API.
 4. **Parsing** $\rightarrow$ A resposta JSON da IA é formatada como: `tipo(escopo): assunto\n\ncorpo`.
 5. **UI** $\rightarrow$ A mensagem é inserida no `inputBox` de commit do VS Code.
 
