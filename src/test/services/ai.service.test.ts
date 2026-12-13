@@ -335,4 +335,36 @@ suite('AIService', function () {
     assert.ok(options.signal instanceof AbortSignal);
     assert.strictEqual(options.retries.strategy, 'none');
   });
+
+  test('exige acentuação correta no prompt em Português do Brasil', async function () {
+    const { service, createStub } = await makeService({
+      status: 'completed',
+      output_text: JSON.stringify(makeCommitData({ subject: 'corrige ação' }))
+    });
+
+    await service.generateCommitMessage('diff');
+
+    const callArg = createStub.firstCall.args[0] as { system_instruction: string };
+    assert.ok(callArg.system_instruction.includes('# Regra Obrigatória de Acentuação'));
+    assert.ok(callArg.system_instruction.includes('Acentuação gráfica correta'));
+    assert.ok(callArg.system_instruction.includes('á, à, â, ã, é, ê, í, ó, ô, õ, ú, ç'));
+  });
+
+  test('normaliza acentos Unicode no assunto e no corpo do commit', async function () {
+    const decomposedSubject = 'corrige a a\u0301rea';
+    const decomposedBody = 'mantem a acentua\u0327a\u0303o correta';
+    const { service } = await makeService({
+      status: 'completed',
+      output_text: JSON.stringify(
+        makeCommitData({ subject: decomposedSubject, body: decomposedBody })
+      )
+    });
+
+    const result = await service.generateCommitMessage('diff');
+
+    assert.strictEqual(
+      result,
+      `feat: ${decomposedSubject.normalize('NFC')}\n\n${decomposedBody.normalize('NFC')}`
+    );
+  });
 });

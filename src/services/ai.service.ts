@@ -1,6 +1,6 @@
 import { Messages } from '../constants/messages';
 import { AIModel } from '../enums/ai-model';
-import commitPromptTemplate from '../prompts/commit-prompt';
+import { accentuationRuleTemplate, commitPromptTemplate } from '../prompts/commit-prompt';
 
 const COMMIT_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'test', 'chore', 'perf'];
 
@@ -27,25 +27,29 @@ function parseCommit(text: string): string {
   }
   const fields = data as Record<string, unknown>;
   const { type, scope, subject, body } = fields;
+  const normalizedSubject = typeof subject === 'string' ? subject.normalize('NFC') : subject;
+  const normalizedBody = typeof body === 'string' ? body.normalize('NFC') : body;
   if (
     typeof type !== 'string' ||
     !COMMIT_TYPES.includes(type) ||
-    typeof subject !== 'string' ||
-    subject.length === 0 ||
-    subject.length > 100 ||
-    subject !== subject.trim() ||
-    hasControlCharacters(subject, false) ||
-    subject[0] !== subject[0].toLocaleLowerCase() ||
+    typeof normalizedSubject !== 'string' ||
+    normalizedSubject.length === 0 ||
+    normalizedSubject.length > 100 ||
+    normalizedSubject !== normalizedSubject.trim() ||
+    hasControlCharacters(normalizedSubject, false) ||
+    normalizedSubject[0] !== normalizedSubject[0].toLocaleLowerCase() ||
     (scope !== undefined &&
       (typeof scope !== 'string' ||
         (scope !== '' && !/^[a-z0-9]+(?:[._/-][a-z0-9]+)*$/.test(scope)))) ||
-    (body !== undefined &&
-      (typeof body !== 'string' || body.length > 250 || hasControlCharacters(body, true)))
+    (normalizedBody !== undefined &&
+      (typeof normalizedBody !== 'string' ||
+        normalizedBody.length > 250 ||
+        hasControlCharacters(normalizedBody, true)))
   ) {
     throw new Error(Messages.ai.invalidResponse);
   }
-  const header = `${type}${scope ? `(${scope})` : ''}: ${subject}`;
-  return body ? `${header}\n\n${body}` : header;
+  const header = `${type}${scope ? `(${scope})` : ''}: ${normalizedSubject}`;
+  return normalizedBody ? `${header}\n\n${normalizedBody}` : header;
 }
 
 function statusOf(error: unknown): number | undefined {
@@ -164,8 +168,7 @@ export class AIService {
       if (interaction.status !== 'completed') {
         switch (interaction.status) {
           case 'incomplete':
-            // Ocorre principalmente quando max_output_tokens é atingido
-            // ou se filtros de segurança cortaram a resposta
+            // Ocorre principalmente quando max_output_tokens é atingido ou se filtros de segurança cortaram a resposta
             throw new Error(
               Messages.ai.interactionIncomplete(interaction.usage?.total_output_tokens ?? 0)
             );
@@ -221,9 +224,12 @@ export class AIService {
   }
 
   private buildPrompt(): string {
-    const language =
-      this.language === 'en' ? Messages.language.english : Messages.language.portuguese;
+    const isPortuguese = this.language !== 'en';
+    const language = isPortuguese ? Messages.language.portuguese : Messages.language.english;
+    const accentuationRule = isPortuguese ? accentuationRuleTemplate : '';
 
-    return commitPromptTemplate.replace('{{LANGUAGE}}', language);
+    return commitPromptTemplate
+      .replace('{{LANGUAGE}}', language)
+      .replace('{{ACCENTUATION_RULE}}', accentuationRule);
   }
 }
