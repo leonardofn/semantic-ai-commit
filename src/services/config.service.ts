@@ -98,7 +98,7 @@ export class ConfigService {
   }
 
   getAIModel(): AIModel {
-    return this.config.get<AIModel>('aiModel') ?? AIModel.GEMINI_3_FLASH_PREVIEW;
+    return this.config.get<AIModel>('aiModel') ?? AIModel.GEMINI_3_8_FLASH;
   }
 
   async updateLanguage(value: string): Promise<void> {

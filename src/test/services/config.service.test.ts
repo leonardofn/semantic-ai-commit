@@ -92,7 +92,7 @@ suite('ConfigService', function () {
 
   test('getAIModel retorna o modelo padrão se não configurado', function () {
     configStub.get.withArgs('aiModel').returns(undefined);
-    assert.strictEqual(configService.getAIModel(), AIModel.GEMINI_3_FLASH_PREVIEW);
+    assert.strictEqual(configService.getAIModel(), AIModel.GEMINI_3_8_FLASH);
   });
 
   test('getAIModel retorna o modelo configurado', function () {
