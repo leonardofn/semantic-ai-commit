@@ -35,8 +35,8 @@ export const Messages = {
     typeDescription: 'O tipo do commit: feat, fix, chore, docs, refactor, style, test ou perf.',
     scopeDescription:
       'O escopo da mudança (opcional, em letras minúsculas). Deixe vazio se não houver um claro.',
-    subjectDescription: 'A descrição curta e imperativa do commit (máx. 50 caracteres).',
-    bodyDescription: 'Uma descrição mais detalhada explicando o PORQUÊ da mudança (opcional).'
+    subjectDescription: 'A descrição curta e imperativa do commit (máx. 100 caracteres).',
+    bodyDescription: 'Uma descrição do PORQUÊ da mudança (opcional, máx. 250 caracteres).'
   },
   ai: {
     invalidOutputText: 'O modelo completou a execução, mas nenhum texto foi emitido.',
@@ -46,6 +46,7 @@ export const Messages = {
       `A geração foi incompleta (tokens insuficientes ou corte de segurança). Tokens gerados: ${tokens}`,
     unexpectedStatus: (status: string) => `Status inesperado recebido: ${status}`,
     invalidJson: (message: string) => `Falha ao decodificar o JSON retornado: ${message}`,
+    invalidResponse: 'A resposta da IA não respeita o formato de Conventional Commits.',
     missingRequiredFields: 'JSON retornado não cumpre os campos obrigatórios.',
     invalidApiParams:
       'Parâmetros inválidos enviados para a API (ex: schema ou configs incorretas).',

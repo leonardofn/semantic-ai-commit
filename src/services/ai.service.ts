@@ -1,7 +1,52 @@
 import { Messages } from '../constants/messages';
 import { AIModel } from '../enums/ai-model';
-import type { ICommitResponse } from '../interfaces/ai-client';
 import commitPromptTemplate from '../prompts/commit-prompt';
+
+const COMMIT_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'test', 'chore', 'perf'];
+
+function hasControlCharacters(value: string, multiline: boolean): boolean {
+  return [...value].some(char => {
+    const code = char.charCodeAt(0);
+    return (
+      (code < 32 || code === 127) && !(multiline && (code === 9 || code === 10 || code === 13))
+    );
+  });
+}
+
+function parseCommit(text: string): string {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    throw new Error(
+      Messages.ai.invalidJson(error instanceof Error ? error.message : String(error))
+    );
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(Messages.ai.invalidResponse);
+  }
+  const fields = data as Record<string, unknown>;
+  const { type, scope, subject, body } = fields;
+  if (
+    typeof type !== 'string' ||
+    !COMMIT_TYPES.includes(type) ||
+    typeof subject !== 'string' ||
+    subject.length === 0 ||
+    subject.length > 100 ||
+    subject !== subject.trim() ||
+    hasControlCharacters(subject, false) ||
+    subject[0] !== subject[0].toLocaleLowerCase() ||
+    (scope !== undefined &&
+      (typeof scope !== 'string' ||
+        (scope !== '' && !/^[a-z0-9]+(?:[._/-][a-z0-9]+)*$/.test(scope)))) ||
+    (body !== undefined &&
+      (typeof body !== 'string' || body.length > 250 || hasControlCharacters(body, true)))
+  ) {
+    throw new Error(Messages.ai.invalidResponse);
+  }
+  const header = `${type}${scope ? `(${scope})` : ''}: ${subject}`;
+  return body ? `${header}\n\n${body}` : header;
+}
 
 export class AIService {
   constructor(
@@ -32,7 +77,11 @@ export class AIService {
           schema: {
             type: 'object',
             properties: {
-              type: { type: 'string', description: Messages.schema.typeDescription },
+              type: {
+                type: 'string',
+                enum: COMMIT_TYPES,
+                description: Messages.schema.typeDescription
+              },
               scope: { type: 'string', description: Messages.schema.scopeDescription },
               subject: { type: 'string', description: Messages.schema.subjectDescription },
               body: { type: 'string', description: Messages.schema.bodyDescription }
@@ -65,20 +114,7 @@ export class AIService {
         throw new Error(Messages.ai.invalidOutputText);
       }
 
-      try {
-        const data: ICommitResponse = JSON.parse(interaction.output_text);
-
-        if (!data.type || !data.subject) {
-          throw new Error(Messages.ai.missingRequiredFields);
-        }
-
-        const { type, scope, subject, body } = data;
-        const header = `${type}${scope ? `(${scope})` : ''}: ${subject}`;
-        const fullCommit = body ? `${header}\n\n${body}` : header;
-        return fullCommit;
-      } catch (parseError) {
-        throw new Error(Messages.ai.invalidJson((parseError as Error).message));
-      }
+      return parseCommit(interaction.output_text);
     } catch (error: unknown) {
       // Tratamento de Erros da API / SDK
       if (error instanceof ApiError) {

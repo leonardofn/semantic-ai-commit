@@ -154,7 +154,7 @@ suite('AIService', function () {
       (err: Error) => {
         assert.strictEqual(
           err.message,
-          'Erro inesperado: Falha ao decodificar o JSON retornado: JSON retornado não cumpre os campos obrigatórios.'
+          'Erro inesperado: A resposta da IA não respeita o formato de Conventional Commits.'
         );
         return true;
       }
@@ -186,6 +186,38 @@ suite('AIService', function () {
         return true;
       }
     );
+  });
+
+  test('rejeita campos inválidos antes de formatar o commit', async function () {
+    const { service, createStub } = await makeService({});
+    const invalid = [
+      { type: 'unknown' },
+      { subject: 'x'.repeat(101) },
+      { subject: 'ok\ninjected' },
+      { subject: 'Começa com maiúscula' },
+      { scope: 'auth): inject' },
+      { scope: 42 },
+      { body: 'x'.repeat(251) },
+      { body: null }
+    ];
+    for (const fields of invalid) {
+      createStub.resolves({
+        status: 'completed',
+        output_text: JSON.stringify({ ...makeCommitData(), ...fields })
+      });
+
+      await assert.rejects(() => service.generateCommitMessage('diff'), /não respeita o formato/);
+    }
+  });
+
+  test('aceita assunto e corpo nos limites de 100 e 250 caracteres', async function () {
+    const subject = 'a'.repeat(100);
+    const body = 'b'.repeat(250);
+    const { service } = await makeService({
+      status: 'completed',
+      output_text: JSON.stringify(makeCommitData({ subject, body }))
+    });
+    assert.strictEqual(await service.generateCommitMessage('diff'), `feat: ${subject}\n\n${body}`);
   });
 
   test('envia o modelo, o diff e as configurações esperadas para o SDK', async function () {
