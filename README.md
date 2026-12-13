@@ -23,17 +23,14 @@ Gere mensagens de commit semânticas automaticamente, seguindo o padrão [Conven
 
 Esta extensão contribui com as seguintes configurações:
 
-- `semantic-ai-commit.apiKey`: **Chave de API de IA**. Defina sua chave de API de IA para habilitar a geração de mensagens de commit.
 - `semantic-ai-commit.aiModel`: **Modelo de IA**. Permite selecionar o modelo de IA a ser utilizado.
+- `semantic-ai-commit.language`: **Idioma da mensagem**.
 
-Para configurar, acesse as configurações do VS Code e procure por "Semantic AI Commit" ou adicione no `settings.json`:
+Execute **Semantic AI Commit: Configurar Chave de API** e informe a chave em um campo protegido. Ela é armazenada no SecretStorage do VS Code, não em `settings.json`. A chave antiga em `semantic-ai-commit.apiKey` é migrada automaticamente quando o comando de configuração ou geração acessa esse escopo, e removida das configurações somente após o armazenamento seguro. Chaves de pastas são migradas ao gerar um commit naquela pasta. Chaves em diferentes escopos mantêm a precedência pasta, área de trabalho e global; selecione o escopo correspondente para alterá-las. Caso a chave antiga tenha sido versionada ou compartilhada, revogue-a e gere outra.
 
-```json
-{
-  "semantic-ai-commit.apiKey": "SUA_CHAVE_AQUI",
-  "semantic-ai-commit.aiModel": "gemini-3.8-flash" // Padrão
-}
-```
+O modelo padrão é `gemini-3.8-flash`; o modelo e o idioma podem ser alterados nas configurações do VS Code ou pelos comandos da extensão.
+
+Antes do envio ao Google, arquivos com nomes conhecidos de credenciais (como `.env`, `.npmrc` e arquivos de chave privada) são excluídos e padrões comuns de segredos no diff são ocultados. Essa detecção é heurística e **não garante** que todos os dados sensíveis serão encontrados: revise as alterações preparadas antes de usar a extensão. Diffs acima de 25.000 caracteres exigem a seleção de arquivos completos dentro desse limite, sem truncamento. O cancelamento interrompe a espera local e a requisição, mas não garante o cancelamento do processamento ou da cobrança pelo provedor.
 
 ## Como Usar
 
@@ -54,6 +51,7 @@ Para configurar, acesse as configurações do VS Code e procure por "Semantic AI
 - `Semantic AI Commit: Gerar Mensagem de Commit`: Gera uma mensagem de commit semântica usando IA e preenche o campo de commit automaticamente. O comando também está disponível no menu do SCM quando o provedor Git está ativo.
 - `Semantic AI Commit: Alterar Idioma`: Alterna entre português do Brasil e inglês para as mensagens de commit geradas.
 - `Semantic AI Commit: Alterar Modelo de IA`: Permite escolher o modelo de IA a ser utilizado para geração das mensagens.
+- `Semantic AI Commit: Configurar Chave de API`: Salva a chave no armazenamento seguro do VS Code.
 
 ---
 

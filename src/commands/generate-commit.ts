@@ -63,11 +63,11 @@ export function registerGenerateCommitCommand(secrets: vscode.SecretStorage): vs
 
       await vscode.window.withProgress(
         {
-          location: vscode.ProgressLocation.SourceControl,
+          location: vscode.ProgressLocation.Notification,
           title: Messages.commit.generating,
-          cancellable: false
+          cancellable: true
         },
-        async () => {
+        async (_progress, token) => {
           try {
             const aiService = new AIService(
               apiKey,
@@ -75,13 +75,23 @@ export function registerGenerateCommitCommand(secrets: vscode.SecretStorage): vs
               configService.getLanguage()
             );
 
-            const commitMessage = await aiService.generateCommitMessage(diff);
+            const controller = new AbortController();
+            const cancellation = token.onCancellationRequested(() => controller.abort());
+            if (token.isCancellationRequested) controller.abort();
+            let commitMessage: string | null;
+            try {
+              commitMessage = await aiService.generateCommitMessage(diff, controller.signal);
+            } finally {
+              cancellation.dispose();
+            }
+            if (token.isCancellationRequested) return;
             if (commitMessage) {
               repo.inputBox.value = commitMessage;
             } else {
               vscode.window.showErrorMessage(Messages.commit.generateFailed);
             }
           } catch (error) {
+            if (token.isCancellationRequested) return;
             const message = error instanceof Error ? error.message : Messages.commit.unknownError;
             vscode.window.showErrorMessage(message);
           }

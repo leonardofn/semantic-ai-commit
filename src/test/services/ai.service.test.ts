@@ -220,6 +220,56 @@ suite('AIService', function () {
     assert.strictEqual(await service.generateCommitMessage('diff'), `feat: ${subject}\n\n${body}`);
   });
 
+  test('repete falhas temporárias com backoff e não repete erros permanentes', async function () {
+    const { ApiError } = await import('@google/genai');
+    const { service, createStub } = await makeService({});
+    createStub.onFirstCall().rejects(new ApiError({ status: 503, message: 'unavailable' }));
+    createStub.onSecondCall().resolves({
+      status: 'completed',
+      output_text: JSON.stringify(makeCommitData())
+    });
+    const pending = service.generateCommitMessage('diff');
+    assert.strictEqual(await pending, 'feat: add feature');
+    assert.strictEqual(createStub.callCount, 2);
+    createStub.resetHistory();
+    createStub.resetBehavior();
+    createStub.rejects(new ApiError({ status: 401, message: 'unauthorized' }));
+    await assert.rejects(() => service.generateCommitMessage('diff'), /Chave de API inválida/);
+    assert.strictEqual(createStub.callCount, 1);
+  });
+
+  test('cancela a espera entre tentativas', async function () {
+    const { ApiError } = await import('@google/genai');
+    const { service, createStub } = await makeService({});
+    createStub.rejects(new ApiError({ status: 503, message: 'unavailable' }));
+    const controller = new AbortController();
+    const pending = service.generateCommitMessage('diff', controller.signal);
+    const result = assert.rejects(pending, /cancelada/);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    controller.abort();
+    await result;
+    assert.strictEqual(createStub.callCount, 1);
+  });
+
+  test('interrompe a requisição em andamento ao cancelar', async function () {
+    const { service, createStub } = await makeService({});
+    createStub.callsFake(
+      (_request, options: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => reject(new Error('aborted')), {
+            once: true
+          });
+        })
+    );
+    const controller = new AbortController();
+    const pending = service.generateCommitMessage('diff', controller.signal);
+    const result = assert.rejects(pending, /cancelada/);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    controller.abort();
+    await result;
+    assert.strictEqual(createStub.callCount, 1);
+  });
+
   test('envia o modelo, o diff e as configurações esperadas para o SDK', async function () {
     const { service, createStub } = await makeService({
       status: 'completed',
@@ -242,5 +292,11 @@ suite('AIService', function () {
     assert.strictEqual(callArg.generation_config.temperature, 0.2);
     assert.strictEqual(callArg.generation_config.max_output_tokens, 5000);
     assert.strictEqual(callArg.store, false);
+    const options = createStub.firstCall.args[1] as {
+      signal: AbortSignal;
+      retries: { strategy: string };
+    };
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.strictEqual(options.retries.strategy, 'none');
   });
 });

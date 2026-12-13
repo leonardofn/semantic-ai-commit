@@ -57,7 +57,7 @@ export const Messages = {
     rateLimitExceeded:
       'Limite de requisições excedido (Rate limit/Quota). Tente novamente mais tarde.',
     serviceUnavailable:
-      'Serviço do Google temporariamente indisponível. Aplique retry exponencial.',
+      'Serviço do Google temporariamente indisponível. Tente novamente mais tarde.',
     apiError: (status: number, message: string) => `Erro na API Gemini (${status}): ${message}`,
     unexpectedError: (message: string) => `Erro inesperado: ${message}`
   }

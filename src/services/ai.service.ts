@@ -48,6 +48,47 @@ function parseCommit(text: string): string {
   return body ? `${header}\n\n${body}` : header;
 }
 
+function statusOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  if ('status' in error && typeof error.status === 'number') return error.status;
+  if ('statusCode' in error && typeof error.statusCode === 'number') return error.statusCode;
+  return undefined;
+}
+
+function isTransient(error: unknown): boolean {
+  const status = statusOf(error);
+  if (status !== undefined) return status === 408 || status === 429 || status >= 500;
+  return (
+    error instanceof Error &&
+    ([
+      'ConnectionError',
+      'RequestTimeoutError',
+      'APIConnectionError',
+      'APIConnectionTimeoutError',
+      'TimeoutError'
+    ].includes(error.name) ||
+      /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(error.message))
+  );
+}
+
+function waitForRetry(delay: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error(Messages.ai.interactionCancelled));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    }, delay);
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(new Error(Messages.ai.interactionCancelled));
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
+}
+
 export class AIService {
   constructor(
     private readonly apiKey: string,
@@ -55,13 +96,13 @@ export class AIService {
     private readonly language: string
   ) {}
 
-  async generateCommitMessage(diff: string): Promise<string | null> {
+  async generateCommitMessage(diff: string, signal?: AbortSignal): Promise<string | null> {
     const { GoogleGenAI, ApiError } = await import('@google/genai');
 
     try {
       const ai = new GoogleGenAI({ apiKey: this.apiKey });
 
-      const interaction = await ai.interactions.create({
+      const request = {
         model: this.model,
         generation_config: {
           thinking_level: 'low',
@@ -89,7 +130,35 @@ export class AIService {
             required: ['type', 'subject']
           }
         }
-      });
+      } as const;
+      const createInteraction = (requestSignal: AbortSignal) =>
+        ai.interactions.create(request, {
+          signal: requestSignal,
+          retries: { strategy: 'none' }
+        });
+      let interaction: Awaited<ReturnType<typeof createInteraction>> | undefined;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (signal?.aborted) throw new Error(Messages.ai.interactionCancelled);
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        signal?.addEventListener('abort', cancel, { once: true });
+        const timeout = setTimeout(() => controller.abort(), 30000);
+        try {
+          interaction = await createInteraction(controller.signal);
+          break;
+        } catch (error) {
+          if (signal?.aborted) throw new Error(Messages.ai.interactionCancelled);
+          const failure = controller.signal.aborted
+            ? new Error('Tempo limite da chamada à IA excedido.', { cause: error })
+            : error;
+          if (attempt === 2 || (!controller.signal.aborted && !isTransient(error))) throw failure;
+          await waitForRetry(500 * 2 ** attempt, signal);
+        } finally {
+          clearTimeout(timeout);
+          signal?.removeEventListener('abort', cancel);
+        }
+      }
+      if (!interaction) throw new Error(Messages.ai.interactionFailed);
 
       // Validação do Status da Interação
       if (interaction.status !== 'completed') {
@@ -117,12 +186,10 @@ export class AIService {
       return parseCommit(interaction.output_text);
     } catch (error: unknown) {
       // Tratamento de Erros da API / SDK
-      if (error instanceof ApiError) {
-        // Erros específicos do SDK da Google
-        console.error(`[Gemini ApiError] Status HTTP: ${error.status}`);
-        console.error(`Mensagem: ${error.message}`);
-
-        switch (error.status) {
+      if (error instanceof ApiError || statusOf(error) !== undefined) {
+        const status = statusOf(error);
+        const detail = error instanceof Error ? error.message : String(error);
+        switch (status) {
           case 400:
             throw new Error(Messages.ai.invalidApiParams);
           case 401:
@@ -138,11 +205,13 @@ export class AIService {
           case 503:
             throw new Error(Messages.ai.serviceUnavailable);
           default:
-            throw new Error(Messages.ai.apiError(error.status, error.message));
+            throw new Error(Messages.ai.apiError(status ?? 0, detail));
         }
       }
 
-      throw new Error(Messages.ai.unexpectedError((error as Error).message));
+      throw new Error(
+        Messages.ai.unexpectedError(error instanceof Error ? error.message : String(error))
+      );
     }
   }
 
